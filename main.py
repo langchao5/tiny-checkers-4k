@@ -5,12 +5,9 @@ def SQ(r,c):
  return r*4+c//2 if 0<=r<8 and 0<=c<8 and(r+c)%2 else-1
 def MID(x,y):
  r1,c1=RC(x);r2,c2=RC(y);return SQ((r1+r2)//2,(c1+c2)//2)
-ST=[];LD=[]
-for s in range(32):
- r,c=RC(s);st=[];ld=[]
- for dr,dc in((-1,-1),(-1,1),(1,-1),(1,1)):
-  st.append(SQ(r+dr,c+dc));ld.append(SQ(r+2*dr,c+2*dc))
- ST.append(st);LD.append(ld)
+DD=((-1,-1),(-1,1),(1,-1),(1,1))
+ST=[[SQ(RC(s)[0]+x,RC(s)[1]+y)for x,y in DD]for s in range(32)]
+LD=[[SQ(RC(s)[0]+2*x,RC(s)[1]+2*y)for x,y in DD]for s in range(32)]
 FW={1:(0,1),-1:(2,3)};KR={1:0,-1:7}
 def J(b,s,p,path,out):
  sd=1 if p>0 else-1;ext=0
@@ -47,15 +44,12 @@ def D(b,mv):
 def U(b,mv,u):
  p,cap=u;b[mv[0]]=p;b[mv[-1]]=0
  for m,v in cap:b[m]=v
-RB=(0,28,20,14,9,4,1,4)
+PV=[ord(c)-48 for c in"0000JNNJBFFB<@@<7;;7366302205335"]
+KV=[ord(c)-48 for c in"02202662288228822882266202200220"]
 def ev(b):
  sc=0
  for s,p in enumerate(b):
-  if not p:continue
-  r=s//4;c=4 if s%4 in(1,2)else 0
-  if abs(p)==1:v=100+RB[r if p>0 else 7-r]+c//2
-  else:v=300+c+(4 if 2<=r<=4 else 0)
-  sc+=v if p>0 else-v
+  if p:sc+=(100+PV[s if p>0 else 31-s]if abs(p)==1 else 300+KV[s])*((p>0)*2-1)
  return sc
 _r=random.Random(1234567)
 Z=[_r.getrandbits(64)for _ in range(161)]
@@ -63,7 +57,7 @@ M=100000
 class Abort(Exception):pass
 class Pick:
  def __init__(self,budget=None):
-  self.B=budget or 11000;self.tt={}
+  self.B=budget or 27500;self.tt={};self.kl={};self.hi={}
  def ng(self,b,sd,ck,d,a,be):
   self.n+=1
   if self.n>self.hard:raise Abort
@@ -78,13 +72,13 @@ class Pick:
     ed,evv,ef,em=e
     if ed>=d:
      if ef==0:return evv
-     if ef==1 and evv>a:a=evv
-     elif ef==2 and evv<be:be=evv
+     if ef==1:a=max(a,evv)
+     if ef==2:be=min(be,evv)
      if a>=be:return evv
     tm=em
   ms=G(b,sd,1)if d==0 else G(b,sd)
   if not ms:return sd*ev(b)if d==0 else-M
-  ms.sort(key=lambda mv:(0,0)if mv==tm else(1,-abs(b[MID(mv[0],mv[1])]))if abs(mv[1]//4-mv[0]//4)==2 else(2,0))
+  ms.sort(key=lambda mv:(0,0)if mv==tm else(1,-abs(b[MID(mv[0],mv[1])]))if abs(mv[1]//4-mv[0]//4)==2 else(2,0)if mv==self.kl.get(d)else(3,-self.hi.get(mv,0)))
   best=-M;bm=ms[0];a0=a
   for mv in ms:
    u=D(b,mv)
@@ -92,7 +86,10 @@ class Pick:
    finally:U(b,mv,u)
    if v>best:best=v;bm=mv
    if v>a:a=v
-   if a>=be:break
+   if a>=be:
+    if not u[1]:
+     self.kl[d]=mv;self.hi[mv]=self.hi.get(mv,0)+d*d
+    break
   if d:self.tt[k]=(d,best,0 if a0<best<be else(2 if best<=a0 else 1),bm)
   return best
  def choose_move(self,b,sd,c=0,plies=0):
@@ -101,14 +98,13 @@ class Pick:
   if len(ms)==1:return ms[0]
   self.hard=self.B;self.n=0;best=ms[0];d=1
   while 1:
-   a=-M;cb=best;cv=-M
+   a=-M;cb=best
    try:
     for mv in ms:
      u=D(b,mv)
      try:v=-self.ng(b,-sd,0 if u[1] else c+1,d-1,-M,-a)
      finally:U(b,mv,u)
-     if v>cv:cv=v;cb=mv
-     if v>a:a=v
+     if v>a:a=v;cb=mv
    except Abort:break
    best=cb;d+=1
   return best
